@@ -67,6 +67,8 @@ describe("report linkage", () => {
         updatedAt: timestamp,
       }],
       followups: [],
+      conversationMessages: [],
+      historicalSummaries: [],
       reports: [],
       reportVersions: [],
       projects: [],

@@ -3,6 +3,7 @@ import {
   extractWithProvider,
   listProviderModels,
   ProviderRequestError,
+  summarizeHistoryWithProvider,
   testProviderModel,
 } from "@/server/ai-providers";
 
@@ -144,5 +145,41 @@ describe("AI provider server adapter", () => {
         message: "Kimi：API Key 无效或没有调用权限。",
       }),
     );
+  });
+
+  it("generates a structured history summary with factual guardrails", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({
+        choices: [{
+          finish_reason: "stop",
+          message: {
+            content: JSON.stringify({
+              title: "2026年8月工作月报",
+              overview: "基于已保存工作记录生成。",
+              highlights: ["完成接口联调"],
+              sections: [{ heading: "主要工作", content: "- 完成接口联调" }],
+            }),
+          },
+        }],
+      }), { status: 200, headers: { "Content-Type": "application/json" } }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await summarizeHistoryWithProvider(
+      "moonshot",
+      "kimi-k2.6",
+      "monthly",
+      "2026年8月1日—2026年8月31日",
+      "[原文 raw-1] 完成接口联调",
+    );
+
+    expect(result.title).toBe("2026年8月工作月报");
+    const request = fetchMock.mock.calls[0]?.[1] as RequestInit;
+    const body = JSON.parse(String(request.body)) as {
+      messages: Array<{ role: string; content: string }>;
+      response_format: unknown;
+    };
+    expect(body.response_format).toEqual({ type: "json_object" });
+    expect(body.messages[0].content).toContain("禁止补造指标");
   });
 });

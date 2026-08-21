@@ -30,4 +30,18 @@ describe("stage one persistence", () => {
     expect(state.projects).toEqual([]);
     expect(state.preferences).toEqual([]);
   });
+
+  it("migrates an older snapshot by adding empty conversation and summary archives", () => {
+    const legacyState = JSON.parse(serializePersistedState(emptyDemoState)) as {
+      version: 1;
+      state: Record<string, unknown>;
+    };
+    delete legacyState.state.conversationMessages;
+    delete legacyState.state.historicalSummaries;
+
+    const restored = parseLocalState(JSON.stringify(legacyState));
+
+    expect(restored?.conversationMessages).toEqual([]);
+    expect(restored?.historicalSummaries).toEqual([]);
+  });
 });

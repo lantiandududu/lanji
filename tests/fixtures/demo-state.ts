@@ -14,6 +14,8 @@ export const demoFixtureState: DemoState = {
   rawEntries: demoRawEntries,
   workItems: demoWorkItems,
   followups: demoFollowups,
+  conversationMessages: [],
+  historicalSummaries: [],
   reports: demoReports,
   reportVersions: demoReportVersions,
   projects: demoProjects,

@@ -45,4 +45,17 @@ describe("HistoryView", () => {
     expect(within(panel).getByText("版本时间线")).toBeInTheDocument();
     expect(within(panel).getAllByText(/来源 ID/).length).toBeGreaterThan(0);
   });
+
+  it("generates and archives a monthly work summary from saved conversations", async () => {
+    renderHistory();
+
+    fireEvent.click(screen.getByRole("tab", { name: "总结中心" }));
+    expect(screen.getByLabelText("总结月份")).toHaveValue("2026-08");
+    fireEvent.click(screen.getByRole("button", { name: "生成月报" }));
+
+    expect(await screen.findByRole("heading", { name: "2026年8月工作月报" })).toBeInTheDocument();
+    expect(screen.getByText(/2 个记录日、2 段原始工作对话/)).toBeInTheDocument();
+    expect(screen.getByText("本地事实版")).toBeInTheDocument();
+    expect(screen.getByText("来源映射已保存")).toBeInTheDocument();
+  });
 });

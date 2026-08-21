@@ -24,6 +24,11 @@ import {
   materializeExtraction,
 } from "./extraction";
 import {
+  buildConversationTimeline,
+  createLocalHistoricalSummary,
+  historicalSummaryDraftSchema,
+} from "./history";
+import {
   createFreshUserState,
   LOCAL_STATE_KEY,
   parseLocalState,
@@ -41,7 +46,10 @@ import {
   type ReportProfile,
 } from "./report-profile";
 import type {
+  ConversationMessage,
   FollowupMessage,
+  HistoricalSummary,
+  HistoricalSummaryType,
   PreferenceStatus,
   Project,
   RawEntry,
@@ -60,6 +68,8 @@ export interface DemoState {
   rawEntries: RawEntry[];
   workItems: WorkItem[];
   followups: FollowupMessage[];
+  conversationMessages: ConversationMessage[];
+  historicalSummaries: HistoricalSummary[];
   reports: Report[];
   reportVersions: ReportVersion[];
   projects: Project[];
@@ -94,6 +104,8 @@ export const emptyDemoState: DemoState = {
   rawEntries: [],
   workItems: [],
   followups: [],
+  conversationMessages: [],
+  historicalSummaries: [],
   reports: [],
   reportVersions: [],
   projects: [],
@@ -136,6 +148,11 @@ interface DemoContextValue extends DemoState {
   skipFollowup: (messageId: string) => void;
   answerFollowup: (messageId: string, answer: string) => boolean;
   finalizeDay: (entryDate: string) => void;
+  generateHistoricalSummary: (
+    summaryType: HistoricalSummaryType,
+    periodStart: string,
+    periodEnd: string,
+  ) => Promise<HistoricalSummary | null>;
   saveReportVersion: (
     reportId: string,
     factContent: string,
@@ -169,6 +186,8 @@ function cloneState(state: DemoState): DemoState {
     rawEntries: [...state.rawEntries],
     workItems: [...state.workItems],
     followups: [...state.followups],
+    conversationMessages: [...state.conversationMessages],
+    historicalSummaries: [...state.historicalSummaries],
     reports: [...state.reports],
     reportVersions: [...state.reportVersions],
     projects: [...state.projects],
@@ -399,6 +418,21 @@ export function DemoProvider({
         setState((current) => ({
           ...current,
           rawEntries: [entry, ...current.rawEntries],
+          conversationMessages: [
+            ...current.conversationMessages,
+            {
+              id: createId("message"),
+              userId: entry.userId,
+              entryDate: entry.entryDate,
+              role: "user",
+              messageType: "raw_input",
+              content: entry.rawText,
+              rawEntryId: entry.id,
+              workItemIds: [],
+              followupMessageId: null,
+              createdAt: timestamp,
+            },
+          ],
           notice: { type: "success", message: "原文已保存。现在可以开始整理。" },
         }));
         return entry;
@@ -456,6 +490,35 @@ export function DemoProvider({
             ),
             workItems: [...result.items, ...current.workItems],
             followups: [...result.followups, ...current.followups],
+            conversationMessages: [
+              ...current.conversationMessages,
+              {
+                id: createId("message"),
+                userId: entry.userId,
+                entryDate: entry.entryDate,
+                role: "assistant",
+                messageType: "extraction_summary",
+                content: result.items.length > 0
+                  ? `我已经记下：${result.items.map((item) => item.action).join("；")}。`
+                  : "这条补充已记入今天的事实依据。",
+                rawEntryId: entry.id,
+                workItemIds: result.items.map((item) => item.id),
+                followupMessageId: null,
+                createdAt: timestamp,
+              },
+              ...result.followups.map((followup) => ({
+                id: createId("message"),
+                userId: entry.userId,
+                entryDate: entry.entryDate,
+                role: "assistant" as const,
+                messageType: "followup_question" as const,
+                content: followup.question,
+                rawEntryId: entry.id,
+                workItemIds: [followup.workItemId],
+                followupMessageId: followup.id,
+                createdAt: timestamp,
+              })),
+            ],
             notice: {
               type: "success",
               message: result.followups.length > 0
@@ -482,6 +545,23 @@ export function DemoProvider({
                 ? { ...item, processingStatus: "processing_failed", updatedAt: timestamp }
                 : item,
             ),
+            conversationMessages: [
+              ...current.conversationMessages,
+              {
+                id: createId("message"),
+                userId: entry.userId,
+                entryDate: entry.entryDate,
+                role: "system",
+                messageType: "status_update",
+                content: error instanceof Error
+                  ? `${error.message} 原文已经保存，可以稍后重试。`
+                  : "整理失败，但原文已经保存，可以稍后重试。",
+                rawEntryId: entry.id,
+                workItemIds: [],
+                followupMessageId: null,
+                createdAt: timestamp,
+              },
+            ],
             notice: {
               type: "error",
               message:
@@ -569,13 +649,34 @@ export function DemoProvider({
         }));
       },
       skipFollowup(messageId) {
-        setState((current) => ({
-          ...current,
-          followups: current.followups.map((message) =>
-            message.id === messageId ? { ...message, status: "skipped" } : message,
-          ),
-          notice: { type: "info", message: "已跳过追问，缺失信息会保留为待补充。" },
-        }));
+        setState((current) => {
+          const message = current.followups.find((item) => item.id === messageId);
+          const item = current.workItems.find((workItem) => workItem.id === message?.workItemId);
+          const entry = current.rawEntries.find((rawEntry) => rawEntry.id === item?.rawEntryId);
+          const timestamp = new Date().toISOString();
+          return {
+            ...current,
+            followups: current.followups.map((followup) =>
+              followup.id === messageId ? { ...followup, status: "skipped" } : followup,
+            ),
+            conversationMessages: entry ? [
+              ...current.conversationMessages,
+              {
+                id: createId("message"),
+                userId: entry.userId,
+                entryDate: entry.entryDate,
+                role: "system",
+                messageType: "status_update",
+                content: "这条追问暂时没有补充，缺失信息会继续保留为待确认。",
+                rawEntryId: entry.id,
+                workItemIds: item ? [item.id] : [],
+                followupMessageId: messageId,
+                createdAt: timestamp,
+              },
+            ] : current.conversationMessages,
+            notice: { type: "info", message: "已跳过追问，缺失信息会保留为待补充。" },
+          };
+        });
       },
       answerFollowup(messageId, answer) {
         const normalized = answer.trim();
@@ -613,6 +714,21 @@ export function DemoProvider({
           return {
             ...current,
             rawEntries: [answerEntry, ...current.rawEntries],
+            conversationMessages: [
+              ...current.conversationMessages,
+              {
+                id: createId("message"),
+                userId: answerEntry.userId,
+                entryDate: answerEntry.entryDate,
+                role: "user",
+                messageType: "followup_answer",
+                content: answerEntry.rawText,
+                rawEntryId: answerEntry.id,
+                workItemIds: target ? [target.id] : [],
+                followupMessageId: messageId,
+                createdAt: timestamp,
+              },
+            ],
             followups: current.followups.map((item) =>
               item.id === messageId
                 ? { ...item, answer: normalized, status: "answered" }
@@ -666,12 +782,125 @@ export function DemoProvider({
                 ? { ...report, status: "draft", confirmedAt: null, updatedAt: timestamp }
                 : report,
             ),
+            conversationMessages: [
+              ...current.conversationMessages,
+              {
+                id: createId("message"),
+                userId: runtime.userId ?? "local-user",
+                entryDate,
+                role: "assistant",
+                messageType: "status_update",
+                content: "当天对话已结束，已按全部保存内容生成日报草稿。",
+                rawEntryId: null,
+                workItemIds: [...dayItemIds],
+                followupMessageId: null,
+                createdAt: timestamp,
+              },
+            ],
             notice: {
               type: "success",
               message: "已按照今天的全部对话生成日报草稿。",
             },
           };
         });
+      },
+      async generateHistoricalSummary(summaryType, periodStart, periodEnd) {
+        const selectedEntries = state.rawEntries.filter(
+          (entry) => entry.entryDate >= periodStart && entry.entryDate <= periodEnd,
+        );
+        if (selectedEntries.length === 0) {
+          setState((current) => ({
+            ...current,
+            notice: { type: "warning", message: "所选周期还没有工作对话，暂时无法生成总结。" },
+          }));
+          return null;
+        }
+        const selectedEntryIds = new Set(selectedEntries.map((entry) => entry.id));
+        const selectedItems = state.workItems.filter(
+          (item) => selectedEntryIds.has(item.rawEntryId) && item.confirmationStatus !== "ignored",
+        );
+        const timeline = buildConversationTimeline(
+          state.rawEntries,
+          state.workItems,
+          state.followups,
+          state.conversationMessages,
+        );
+        const timestamp = new Date().toISOString();
+        let summary = createLocalHistoricalSummary({
+          summaryType,
+          periodStart,
+          periodEnd,
+          rawEntries: state.rawEntries,
+          workItems: state.workItems,
+          projects: state.projects,
+          conversationMessages: timeline,
+          userId: runtime.userId ?? "local-user",
+          timestamp,
+        });
+        let fallbackReason: string | null = null;
+
+        if (runtime.aiMode === "live") {
+          try {
+            const session = await supabaseRef.current?.auth.getSession();
+            const accessToken = session?.data.session?.access_token;
+            const response = await fetch("/api/ai/history-summary", {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+              },
+              body: JSON.stringify({
+                summaryType,
+                periodStart,
+                periodEnd,
+                rawEntries: selectedEntries,
+                workItems: selectedItems,
+                projects: state.projects,
+                providerId: runtime.aiProviderId,
+                model: runtime.aiModel,
+              }),
+            });
+            const payload: unknown = await response.json();
+            if (!response.ok) {
+              fallbackReason = typeof payload === "object" && payload !== null &&
+                "error" in payload && typeof payload.error === "string"
+                ? payload.error
+                : "AI 总结失败。";
+            } else if (
+              typeof payload === "object" && payload !== null &&
+              "summary" in payload
+            ) {
+              const draft = historicalSummaryDraftSchema.parse(payload.summary);
+              summary = {
+                ...summary,
+                ...draft,
+                generatedBy: "ai",
+                providerId: runtime.aiProviderId,
+                model: runtime.aiModel,
+              };
+              setRuntime((current) => ({
+                ...current,
+                aiCallCount: current.aiCallCount + 1,
+              }));
+            }
+          } catch (error) {
+            fallbackReason = error instanceof Error ? error.message : "AI 总结失败。";
+          }
+        }
+
+        setState((current) => ({
+          ...current,
+          historicalSummaries: [summary, ...current.historicalSummaries],
+          notice: fallbackReason
+            ? { type: "warning", message: `${fallbackReason} 已保存可追溯的本地事实版。` }
+            : {
+                type: "success",
+                message: summary.generatedBy === "ai"
+                  ? "AI 总结已保存，并保留全部来源映射。"
+                  : "事实版总结已保存；连接 AI 后可生成更完整的叙述版。",
+              },
+        }));
+        return summary;
       },
       saveReportVersion(reportId, factContent, briefingContent, sourceItemIds) {
         setState((current) => {

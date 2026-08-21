@@ -10,6 +10,18 @@ export type ReportStatus = "draft" | "confirmed";
 export type ReportType = "daily" | "weekly";
 export type GeneratedBy = "ai" | "user" | "system_import";
 export type PreferenceStatus = "candidate" | "enabled" | "disabled";
+export type ConversationRole = "user" | "assistant" | "system";
+export type ConversationMessageType =
+  | "raw_input"
+  | "extraction_summary"
+  | "followup_question"
+  | "followup_answer"
+  | "status_update";
+export type HistoricalSummaryType =
+  | "monthly"
+  | "yearly"
+  | "achievements"
+  | "work_summary";
 
 export interface RawEntry {
   id: string;
@@ -51,6 +63,43 @@ export interface FollowupMessage {
   question: string;
   answer: string | null;
   status: "pending" | "answered" | "skipped";
+  createdAt: string;
+}
+
+export interface ConversationMessage {
+  id: string;
+  userId: string;
+  entryDate: string;
+  role: ConversationRole;
+  messageType: ConversationMessageType;
+  content: string;
+  rawEntryId: string | null;
+  workItemIds: string[];
+  followupMessageId: string | null;
+  createdAt: string;
+}
+
+export interface HistoricalSummarySection {
+  heading: string;
+  content: string;
+}
+
+export interface HistoricalSummary {
+  id: string;
+  userId: string;
+  summaryType: HistoricalSummaryType;
+  periodStart: string;
+  periodEnd: string;
+  title: string;
+  overview: string;
+  highlights: string[];
+  sections: HistoricalSummarySection[];
+  sourceEntryIds: string[];
+  sourceItemIds: string[];
+  sourceMessageIds: string[];
+  generatedBy: "ai" | "system";
+  providerId: string | null;
+  model: string | null;
   createdAt: string;
 }
 
