@@ -1,0 +1,112 @@
+export type ProcessingStatus = "saved" | "processing_failed" | "processed";
+export type ConfirmationStatus = "pending" | "confirmed" | "ignored";
+export type ProgressStatus =
+  | "planned"
+  | "in_progress"
+  | "blocked"
+  | "completed"
+  | "pending_review";
+export type ReportStatus = "draft" | "confirmed";
+export type ReportType = "daily" | "weekly";
+export type GeneratedBy = "ai" | "user" | "system_import";
+export type PreferenceStatus = "candidate" | "enabled" | "disabled";
+
+export interface RawEntry {
+  id: string;
+  userId: string;
+  entryDate: string;
+  rawText: string;
+  processingStatus: ProcessingStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface WorkItem {
+  id: string;
+  userId: string;
+  rawEntryId: string;
+  projectId: string | null;
+  title: string;
+  workType: string | null;
+  goal: string | null;
+  action: string;
+  progressStatus: ProgressStatus;
+  result: string | null;
+  collaborators: string[];
+  blockers: string | null;
+  nextStep: string | null;
+  tags: string[];
+  evidence: string[];
+  missingFields: string[];
+  confidence: number;
+  confirmationStatus: ConfirmationStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface FollowupMessage {
+  id: string;
+  workItemId: string;
+  round: 1 | 2;
+  question: string;
+  answer: string | null;
+  status: "pending" | "answered" | "skipped";
+  createdAt: string;
+}
+
+export interface Report {
+  id: string;
+  userId: string;
+  reportType: ReportType;
+  periodStart: string;
+  periodEnd: string;
+  status: ReportStatus;
+  confirmedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ReportVersion {
+  id: string;
+  reportId: string;
+  versionNumber: number;
+  factContent: string;
+  briefingContent: string;
+  sourceItemIds: string[];
+  generatedBy: GeneratedBy;
+  createdAt: string;
+}
+
+export interface Project {
+  id: string;
+  userId: string;
+  name: string;
+  description: string | null;
+  status: "active" | "archived";
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface WritingPreference {
+  id: string;
+  userId: string;
+  preferenceType: "tone" | "structure" | "wording";
+  content: string;
+  source: "manual" | "edit_diff";
+  status: PreferenceStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface DailyReportSource {
+  report: Report;
+  version: ReportVersion;
+}
+
+export interface GeneratedReportDraft {
+  factContent: string;
+  briefingContent: string;
+  sourceItemIds: string[];
+  sourceReportIds: string[];
+  warnings: string[];
+}

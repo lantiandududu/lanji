@@ -1,0 +1,15 @@
+node_modules/
+.next/
+.build/
+dist/
+out/
+coverage/
+*.tsbuildinfo
+.DS_Store
+.env*
+!.env.example
+next-env.d.ts
+artifacts/ideation/
+artifacts/qa/minimal-home-*.png
+artifacts/qa/source-vs-implementation.png
+artifacts/qa/stage1-settings.png

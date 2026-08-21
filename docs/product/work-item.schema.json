@@ -1,0 +1,81 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lanji.local/schemas/work-item.schema.json",
+  "title": "LanjiWorkItem",
+  "description": "岚迹工作事项结构。未知事实必须使用 null 或 missingFields，不允许推断补齐。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "userId",
+    "rawEntryId",
+    "projectId",
+    "title",
+    "workType",
+    "goal",
+    "action",
+    "progressStatus",
+    "result",
+    "collaborators",
+    "blockers",
+    "nextStep",
+    "tags",
+    "evidence",
+    "missingFields",
+    "confidence",
+    "confirmationStatus",
+    "createdAt",
+    "updatedAt"
+  ],
+  "properties": {
+    "id": { "type": "string", "minLength": 1 },
+    "userId": { "type": "string", "minLength": 1 },
+    "rawEntryId": {
+      "type": "string",
+      "minLength": 1,
+      "description": "不可为空的原始记录来源 ID。"
+    },
+    "projectId": { "type": ["string", "null"] },
+    "title": { "type": "string", "minLength": 1 },
+    "workType": { "type": ["string", "null"] },
+    "goal": { "type": ["string", "null"] },
+    "action": { "type": "string", "minLength": 1 },
+    "progressStatus": {
+      "type": "string",
+      "enum": ["planned", "in_progress", "blocked", "completed", "pending_review"]
+    },
+    "result": { "type": ["string", "null"] },
+    "collaborators": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 },
+      "uniqueItems": true
+    },
+    "blockers": { "type": ["string", "null"] },
+    "nextStep": { "type": ["string", "null"] },
+    "tags": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 },
+      "uniqueItems": true
+    },
+    "evidence": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "missingFields": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 },
+      "uniqueItems": true
+    },
+    "confidence": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "confirmationStatus": {
+      "type": "string",
+      "enum": ["pending", "confirmed", "ignored"]
+    },
+    "createdAt": { "type": "string", "format": "date-time" },
+    "updatedAt": { "type": "string", "format": "date-time" }
+  }
+}
