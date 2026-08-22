@@ -77,4 +77,28 @@ describe("Workbench", () => {
     expect(screen.getByRole("status")).toHaveTextContent("先写下今天做过的事情");
     expect(screen.getByRole("heading", { name: "从你的第一句开始" })).toBeInTheDocument();
   });
+
+  it("uploads an image with the original record and keeps it visible after saving", async () => {
+    renderWorkbench();
+    const screenshot = new File(["daily-report-image"], "同事日报截图.png", {
+      type: "image/png",
+      lastModified: 1,
+    });
+
+    fireEvent.change(screen.getByLabelText("上传图片或文件"), {
+      target: { files: [screenshot] },
+    });
+    fireEvent.change(screen.getByLabelText("今天的工作记录"), {
+      target: { value: "参考同事的日报格式整理今天的工作。" },
+    });
+
+    expect(screen.getByText("同事日报截图.png")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "保存原文与 1 个附件" }));
+
+    expect(await screen.findByText("参考同事的日报格式整理今天的工作。")).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByText("今日图片与文件").closest("article")).toHaveTextContent("1今日图片与文件");
+    });
+    expect(screen.getByText("同事日报截图.png")).toBeInTheDocument();
+  });
 });

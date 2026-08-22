@@ -10,6 +10,7 @@ import {
   Clipboard,
   FileBarChart,
   List,
+  Paperclip,
   Search,
   ShieldCheck,
   Sparkles,
@@ -29,6 +30,7 @@ import {
 import { localDateKey } from "@/domain/periods";
 import { useDemo } from "@/domain/stage1-store";
 import type { HistoricalSummaryType } from "@/domain/types";
+import { AttachmentGallery } from "./attachment-gallery";
 import { PageHeader } from "./page-header";
 import { StatusBadge } from "./status-badge";
 
@@ -108,6 +110,10 @@ export function HistoryView() {
   }, [rawEntries, timeline, workItems]);
   const { allDates, allTags } = archiveIndex;
   const bounds = getHistoryBounds(rawEntries);
+  const attachmentCount = rawEntries.reduce(
+    (count, entry) => count + entry.attachments.length,
+    0,
+  );
 
   function entriesForDate(date: string) {
     return archiveIndex.entriesByDate.get(date) ?? [];
@@ -127,6 +133,7 @@ export function HistoryView() {
       const items = archiveIndex.itemsByDate.get(date) ?? [];
       const searchable = [
         ...entries.map((entry) => entry.rawText),
+        ...entries.flatMap((entry) => entry.attachments.map((attachment) => attachment.name)),
         ...items.flatMap((item) => [item.title, item.action, item.result ?? "", ...item.tags]),
         ...(archiveIndex.messagesByDate.get(date) ?? []).map((message) => message.content),
       ].join(" ").toLowerCase();
@@ -144,6 +151,7 @@ export function HistoryView() {
   const selectedEntries = selectedDate ? entriesForDate(selectedDate) : [];
   const selectedItems = selectedDate ? itemsForDate(selectedDate) : [];
   const selectedMessages = selectedDate ? messagesForDate(selectedDate) : [];
+  const selectedEntryById = new Map(selectedEntries.map((entry) => [entry.id, entry]));
   const selectedItemIds = new Set(selectedItems.map((item) => item.id));
   const selectedVersions = reportVersions.filter((version) =>
     version.sourceItemIds.some((id) => selectedItemIds.has(id)),
@@ -205,7 +213,7 @@ export function HistoryView() {
       <PageHeader
         eyebrow="长期工作记忆"
         title="让每天做过的事，日后都有据可查"
-        description="完整保留每天与 AI 的工作对话、结构化事实和报告版本；月报、年报、功绩与工作总结都从这些证据生成。"
+        description="完整保留每天与 AI 的工作对话、图片与文件、结构化事实和报告版本；月报、年报、功绩与工作总结都从这些证据生成。"
         actions={
           <div className="history-preservation-state">
             <ShieldCheck size={16} aria-hidden="true" />
@@ -220,6 +228,7 @@ export function HistoryView() {
       <section className="history-overview" aria-label="历史保存概览">
         <article><strong>{allDates.length}</strong><span>有记录的工作日</span></article>
         <article><strong>{rawEntries.length}</strong><span>原始对话记录</span></article>
+        <article><strong>{attachmentCount}</strong><span>图片与文件证据</span></article>
         <article><strong>{workItems.length}</strong><span>可追溯工作事项</span></article>
         <article><strong>{historicalSummaries.length}</strong><span>长期总结版本</span></article>
       </section>
@@ -292,6 +301,10 @@ export function HistoryView() {
                 const entries = entriesForDate(date);
                 const items = itemsForDate(date);
                 const messages = messagesForDate(date);
+                const dayAttachmentCount = entries.reduce(
+                  (count, entry) => count + entry.attachments.length,
+                  0,
+                );
                 const confirmed = items.filter((item) => item.confirmationStatus === "confirmed").length;
                 const dayTags = [...new Set(items.flatMap((item) => item.tags))];
                 return (
@@ -301,6 +314,7 @@ export function HistoryView() {
                       <div className="badge-row">
                         <StatusBadge tone={entries.some((entry) => entry.processingStatus === "processing_failed") ? "danger" : "accent"}>{entries.length} 段原文</StatusBadge>
                         <StatusBadge tone="success">{messages.length} 条完整对话</StatusBadge>
+                        {dayAttachmentCount > 0 ? <StatusBadge><Paperclip size={12} aria-hidden="true" />{dayAttachmentCount} 个附件</StatusBadge> : null}
                         <StatusBadge>{confirmed} 条已纳入日报</StatusBadge>
                       </div>
                       <h3>{formatDay(date)}</h3>
@@ -397,7 +411,17 @@ export function HistoryView() {
                   {selectedMessages.map((message) => (
                     <article className={`history-message ${message.role}`} key={message.id}>
                       <span>{message.role === "user" ? <UserRound size={14} /> : message.role === "assistant" ? <Bot size={14} /> : <ShieldCheck size={14} />}</span>
-                      <div><strong>{message.role === "user" ? "你" : message.role === "assistant" ? "AI" : "系统记录"}</strong><p>{message.content}</p><time>{formatTime(message.createdAt)} · {message.messageType}</time></div>
+                      <div>
+                        <strong>{message.role === "user" ? "你" : message.role === "assistant" ? "AI" : "系统记录"}</strong>
+                        <p>{message.content}</p>
+                        {message.role === "user" && message.messageType === "raw_input" && message.rawEntryId ? (
+                          <AttachmentGallery
+                            attachments={selectedEntryById.get(message.rawEntryId)?.attachments ?? []}
+                            compact
+                          />
+                        ) : null}
+                        <time>{formatTime(message.createdAt)} · {message.messageType}</time>
+                      </div>
                     </article>
                   ))}
                 </div>
@@ -427,7 +451,7 @@ export function HistoryView() {
                 {selectedVersions.length === 0 && selectedSummaries.length === 0 ? <p className="muted-copy">尚未生成关联报告版本。</p> : null}
               </div>
             </section>
-            <footer className="history-integrity-note"><ShieldCheck size={16} aria-hidden="true" /><span>原始对话、AI 整理和报告版本分别保存；生成新总结不会覆盖旧证据。</span></footer>
+            <footer className="history-integrity-note"><ShieldCheck size={16} aria-hidden="true" /><span>原始对话、图片与文件、AI 整理和报告版本分别保存；生成新总结不会覆盖旧证据。</span></footer>
           </aside>
         </div>
       ) : null}

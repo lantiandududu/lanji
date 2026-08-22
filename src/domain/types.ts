@@ -22,12 +22,26 @@ export type HistoricalSummaryType =
   | "yearly"
   | "achievements"
   | "work_summary";
+export type AttachmentKind = "image" | "file";
+export type AttachmentStorage = "local" | "supabase";
+
+export interface RawAttachment {
+  id: string;
+  name: string;
+  mimeType: string;
+  size: number;
+  kind: AttachmentKind;
+  storage: AttachmentStorage;
+  storageKey: string;
+  createdAt: string;
+}
 
 export interface RawEntry {
   id: string;
   userId: string;
   entryDate: string;
   rawText: string;
+  attachments: RawAttachment[];
   processingStatus: ProcessingStatus;
   createdAt: string;
   updatedAt: string;

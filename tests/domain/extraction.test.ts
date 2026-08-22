@@ -12,6 +12,7 @@ const rawEntry: RawEntry = {
   userId: "user-test",
   entryDate: "2026-08-20",
   rawText: testCases[0].input,
+  attachments: [],
   processingStatus: "saved",
   createdAt: "2026-08-20T09:00:00.000Z",
   updatedAt: "2026-08-20T09:00:00.000Z",

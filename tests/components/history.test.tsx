@@ -1,12 +1,12 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { HistoryView } from "@/components/history-view";
-import { DemoProvider } from "@/domain/stage1-store";
+import { DemoProvider, type DemoState } from "@/domain/stage1-store";
 import { demoFixtureState } from "../fixtures/demo-state";
 
-function renderHistory() {
+function renderHistory(initialState: DemoState = demoFixtureState) {
   return render(
-    <DemoProvider initialState={demoFixtureState}>
+    <DemoProvider initialState={initialState}>
       <HistoryView />
     </DemoProvider>,
   );
@@ -57,5 +57,34 @@ describe("HistoryView", () => {
     expect(screen.getByText(/2 个记录日、2 段原始工作对话/)).toBeInTheDocument();
     expect(screen.getByText("本地事实版")).toBeInTheDocument();
     expect(screen.getByText("来源映射已保存")).toBeInTheDocument();
+  });
+
+  it("indexes attachment names and shows the saved image in the source timeline", async () => {
+    const state: DemoState = {
+      ...demoFixtureState,
+      rawEntries: demoFixtureState.rawEntries.map((entry, index) => index === 0 ? {
+        ...entry,
+        attachments: [{
+          id: "attachment-1",
+          name: "日报截图.png",
+          mimeType: "image/png",
+          size: 2048,
+          kind: "image",
+          storage: "local",
+          storageKey: "attachment-1",
+          createdAt: "2026-08-20T09:32:00.000Z",
+        }],
+      } : entry),
+    };
+    renderHistory(state);
+
+    fireEvent.change(screen.getByLabelText("搜索历史"), {
+      target: { value: "日报截图" },
+    });
+    expect(screen.getByText(/1 个附件/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "查看 2026-08-20 详情" }));
+    const dialog = screen.getByRole("dialog", { name: "记录详情" });
+    expect(within(dialog).getByText("日报截图.png")).toBeInTheDocument();
+    expect(await within(dialog).findByText("本机文件暂不可读取")).toBeInTheDocument();
   });
 });

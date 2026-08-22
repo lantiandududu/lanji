@@ -24,12 +24,26 @@ export const progressStatusSchema = z.enum([
   "pending_review",
 ]);
 
+export const rawAttachmentSchema = z
+  .object({
+    id: nonEmptyText,
+    name: nonEmptyText,
+    mimeType: z.string(),
+    size: z.number().int().nonnegative(),
+    kind: z.enum(["image", "file"]),
+    storage: z.enum(["local", "supabase"]),
+    storageKey: nonEmptyText,
+    createdAt: isoDateTime,
+  })
+  .strict();
+
 export const rawEntrySchema = z
   .object({
     id: nonEmptyText,
     userId: nonEmptyText,
     entryDate: isoDate,
     rawText: nonEmptyText,
+    attachments: z.array(rawAttachmentSchema).max(10).default([]),
     processingStatus: processingStatusSchema,
     createdAt: isoDateTime,
     updatedAt: isoDateTime,

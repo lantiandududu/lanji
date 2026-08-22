@@ -270,6 +270,10 @@ export function createLocalHistoricalSummary({
   const blockers = items.filter((item) => item.blockers);
   const nextSteps = items.filter((item) => item.nextStep);
   const recordedDays = new Set(entries.map((entry) => entry.entryDate)).size;
+  const attachmentCount = entries.reduce(
+    (count, entry) => count + entry.attachments.length,
+    0,
+  );
   const projectNames = new Map(projects.map((project) => [project.id, project.name]));
   const projectGroups = new Map<string, WorkItem[]>();
   for (const item of items) {
@@ -327,7 +331,7 @@ export function createLocalHistoricalSummary({
     periodStart,
     periodEnd,
     title: summaryTitle(summaryType, periodStart, periodEnd),
-    overview: `本总结基于 ${recordedDays} 个记录日、${entries.length} 段原始工作对话和 ${items.length} 条可追溯事项生成；其中明确完成 ${completed.length} 条、记录结果 ${results.length} 条。`,
+    overview: `本总结基于 ${recordedDays} 个记录日、${entries.length} 段原始工作对话、${attachmentCount} 个图片或文件证据和 ${items.length} 条可追溯事项生成；其中明确完成 ${completed.length} 条、记录结果 ${results.length} 条。`,
     highlights,
     sections: commonSections,
     sourceEntryIds: entries.map((entry) => entry.id),

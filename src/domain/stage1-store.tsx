@@ -19,6 +19,14 @@ import {
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { getSupabasePublicConfig } from "@/lib/supabase/config";
 import {
+  ATTACHMENT_BUCKET,
+  attachmentKind,
+  deleteLocalAttachment,
+  safeStorageName,
+  saveLocalAttachment,
+  validateAttachmentFiles,
+} from "@/lib/attachment-storage";
+import {
   createMockExtraction,
   extractionApiResponseSchema,
   materializeExtraction,
@@ -52,6 +60,7 @@ import type {
   HistoricalSummaryType,
   PreferenceStatus,
   Project,
+  RawAttachment,
   RawEntry,
   Report,
   ReportVersion,
@@ -139,7 +148,8 @@ const initialRuntimeState: RuntimeState = {
 interface DemoContextValue extends DemoState {
   runtime: RuntimeState;
   reportProfile: ReportProfile;
-  saveRawEntry: (text: string) => RawEntry | null;
+  saveRawEntry: (text: string, attachments?: RawAttachment[]) => RawEntry | null;
+  uploadAttachments: (files: File[]) => Promise<RawAttachment[]>;
   processEntry: (entry: RawEntry) => Promise<boolean>;
   simulateProcessingFailure: (entryId: string) => void;
   confirmItem: (itemId: string) => void;
@@ -395,8 +405,17 @@ export function DemoProvider({
       ...state,
       runtime,
       reportProfile,
-      saveRawEntry(text) {
-        const rawText = text.trim();
+      saveRawEntry(text, attachments = []) {
+        const normalized = text.trim();
+        const imageCount = attachments.filter((attachment) => attachment.kind === "image").length;
+        const fileCount = attachments.length - imageCount;
+        const attachmentSummary = [
+          imageCount > 0 ? `${imageCount} 张图片` : "",
+          fileCount > 0 ? `${fileCount} 个文件` : "",
+        ].filter(Boolean).join("、");
+        const rawText = normalized || (attachments.length > 0
+          ? `上传了${attachmentSummary}：${attachments.map((attachment) => attachment.name).join("、")}`
+          : "");
         if (!rawText) {
           setState((current) => ({
             ...current,
@@ -411,6 +430,7 @@ export function DemoProvider({
           userId: runtime.userId ?? "local-user",
           entryDate: localDateKey(),
           rawText,
+          attachments,
           processingStatus: "saved",
           createdAt: timestamp,
           updatedAt: timestamp,
@@ -433,9 +453,82 @@ export function DemoProvider({
               createdAt: timestamp,
             },
           ],
-          notice: { type: "success", message: "原文已保存。现在可以开始整理。" },
+          notice: {
+            type: "success",
+            message: attachments.length === 0
+              ? "原文已保存。现在可以开始整理。"
+              : runtime.storageMode === "supabase" && attachments.some((attachment) => attachment.storage === "local")
+                ? "原文与附件已保存；云端附件空间暂不可用，文件已安全保存在本机。"
+                : `原文与 ${attachments.length} 个附件已保存。现在可以开始整理。`,
+          },
         }));
         return entry;
+      },
+      async uploadAttachments(files) {
+        if (files.length === 0) return [];
+        const validationError = validateAttachmentFiles(files);
+        if (validationError) {
+          setState((current) => ({
+            ...current,
+            notice: { type: "warning", message: validationError },
+          }));
+          throw new Error(validationError);
+        }
+
+        const stored: RawAttachment[] = [];
+        const supabase = supabaseRef.current;
+        try {
+          for (const file of files) {
+            const id = createId("attachment");
+            const createdAt = new Date().toISOString();
+            let storage: RawAttachment["storage"] = "local";
+            let storageKey = id;
+
+            if (runtime.storageMode === "supabase" && runtime.userId && supabase) {
+              const cloudKey = `${runtime.userId}/${id}/${safeStorageName(file.name)}`;
+              const { error } = await supabase.storage
+                .from(ATTACHMENT_BUCKET)
+                .upload(cloudKey, file, {
+                  contentType: file.type || "application/octet-stream",
+                  upsert: false,
+                });
+              if (!error) {
+                storage = "supabase";
+                storageKey = cloudKey;
+              }
+            }
+
+            if (storage === "local") {
+              await saveLocalAttachment(storageKey, file);
+            }
+
+            stored.push({
+              id,
+              name: file.name,
+              mimeType: file.type || "application/octet-stream",
+              size: file.size,
+              kind: attachmentKind(file.type),
+              storage,
+              storageKey,
+              createdAt,
+            });
+          }
+          return stored;
+        } catch (error) {
+          await Promise.all(stored.map(async (attachment) => {
+            if (attachment.storage === "supabase" && supabase) {
+              await supabase.storage.from(ATTACHMENT_BUCKET).remove([attachment.storageKey]);
+            } else {
+              await deleteLocalAttachment(attachment.storageKey);
+            }
+          }));
+          const message = error instanceof Error ? error.message : "附件保存失败，请稍后重试。";
+          setState((current) => ({
+            ...current,
+            notice: { type: "error", message },
+          }));
+          throw new Error(message);
+        }
       },
       async processEntry(entry) {
         try {
@@ -700,6 +793,7 @@ export function DemoProvider({
             userId: runtime.userId ?? "local-user",
             entryDate,
             rawText: normalized,
+            attachments: [],
             processingStatus: "processed",
             createdAt: timestamp,
             updatedAt: timestamp,

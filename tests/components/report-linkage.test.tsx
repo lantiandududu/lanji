@@ -40,6 +40,7 @@ describe("report linkage", () => {
         userId: "local-user",
         entryDate: date,
         rawText: "完成了真实的首条工作记录。",
+        attachments: [],
         processingStatus: "processed",
         createdAt: timestamp,
         updatedAt: timestamp,

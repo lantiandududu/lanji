@@ -71,6 +71,7 @@ describe("rawEntrySchema", () => {
     });
 
     expect(parsed.rawText).toBe("今天和研发对了首页需求。");
+    expect(parsed.attachments).toEqual([]);
     expect(parsed.processingStatus).toBe("saved");
   });
 });
