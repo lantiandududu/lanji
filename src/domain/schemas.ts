@@ -24,12 +24,26 @@ export const progressStatusSchema = z.enum([
   "pending_review",
 ]);
 
+export const rawAttachmentSchema = z
+  .object({
+    id: nonEmptyText,
+    name: nonEmptyText,
+    mimeType: z.string(),
+    size: z.number().int().nonnegative(),
+    kind: z.enum(["image", "file"]),
+    storage: z.enum(["local", "supabase"]),
+    storageKey: nonEmptyText,
+    createdAt: isoDateTime,
+  })
+  .strict();
+
 export const rawEntrySchema = z
   .object({
     id: nonEmptyText,
     userId: nonEmptyText,
     entryDate: isoDate,
     rawText: nonEmptyText,
+    attachments: z.array(rawAttachmentSchema).max(10).default([]),
     processingStatus: processingStatusSchema,
     createdAt: isoDateTime,
     updatedAt: isoDateTime,
@@ -69,6 +83,62 @@ export const followupMessageSchema = z
     question: nonEmptyText,
     answer: nonEmptyText.nullable(),
     status: z.enum(["pending", "answered", "skipped"]),
+    createdAt: isoDateTime,
+  })
+  .strict();
+
+export const conversationMessageSchema = z
+  .object({
+    id: nonEmptyText,
+    userId: nonEmptyText,
+    entryDate: isoDate,
+    role: z.enum(["user", "assistant", "system"]),
+    messageType: z.enum([
+      "raw_input",
+      "extraction_summary",
+      "followup_question",
+      "followup_answer",
+      "status_update",
+    ]),
+    content: nonEmptyText,
+    rawEntryId: nonEmptyText.nullable(),
+    workItemIds: z.array(nonEmptyText),
+    followupMessageId: nonEmptyText.nullable(),
+    createdAt: isoDateTime,
+  })
+  .strict();
+
+export const historicalSummaryTypeSchema = z.enum([
+  "monthly",
+  "yearly",
+  "achievements",
+  "work_summary",
+]);
+
+export const historicalSummarySectionSchema = z
+  .object({
+    heading: nonEmptyText,
+    content: nonEmptyText,
+  })
+  .strict();
+
+export const historicalSummarySchema = z
+  .object({
+    id: nonEmptyText,
+    userId: nonEmptyText,
+    summaryType: historicalSummaryTypeSchema,
+    periodStart: isoDate,
+    periodEnd: isoDate,
+    title: nonEmptyText,
+    overview: nonEmptyText,
+    highlights: z.array(nonEmptyText).max(20),
+    sections: z.array(historicalSummarySectionSchema).min(1).max(12),
+    sourceEntryIds: z.array(nonEmptyText),
+    sourceItemIds: z.array(nonEmptyText),
+    sourceMessageIds: z.array(nonEmptyText),
+    generatedBy: z.enum(["ai", "system"]),
+    providerId: nonEmptyText.nullable(),
+    model: nonEmptyText.nullable(),
     createdAt: isoDateTime,
   })
   .strict();

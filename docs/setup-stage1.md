@@ -23,7 +23,7 @@ Kimi 当前预置 `kimi-k3`、`kimi-k2.7-code`、`kimi-k2.7-code-highspeed`、`k
 ## 2. 配置 Supabase
 
 1. 创建 Supabase 项目。
-2. 在 SQL Editor 执行 `supabase/migrations/202608200001_stage1.sql`。
+2. 在 SQL Editor 依次执行 `supabase/migrations/202608200001_stage1.sql` 和 `supabase/migrations/202608220001_private_attachments.sql`。后者会创建私有附件桶，图片和文件只能由所属用户访问。
 3. 在 Auth 中关闭公开注册，只创建或邀请自己的账号。
 4. 在 Auth URL Configuration 中加入本地地址和正式站地址，例如 `http://localhost:3000`。
 5. 在 `.env.local` 中填写项目公开配置：
@@ -43,7 +43,7 @@ NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=你的公开发布密钥
 - 只监听回环地址的个人本地生产服务可以直接使用钥匙串中的模型密钥；非本机生产环境如果启用外部模型，必须同时配置 Supabase 登录，避免公开消耗 API 额度。
 - 模型请求只发送用户主动点击整理的单条原始记录。
 - API 错误只返回状态与安全错误文案，不打印密钥或完整工作正文。
-- Supabase 表只授予 `authenticated` 角色，并按 `auth.uid() = user_id` 分别限制查询、写入、更新和删除。
+- Supabase 表和私有附件桶只授予 `authenticated` 角色，并按 `auth.uid()` 分别限制查询、写入、更新和删除。
 
 ## 4. 验证
 

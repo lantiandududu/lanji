@@ -49,7 +49,16 @@ export async function POST(request: Request) {
   }
 
   try {
-    const draft = await extractWithProvider(providerId, model, rawEntry.rawText);
+    const attachmentContext = rawEntry.attachments.length > 0
+      ? `\n\n[随原文保存的附件，仅依据名称与类型识别，不推断文件内容]\n${rawEntry.attachments
+          .map((attachment) => `- ${attachment.kind === "image" ? "图片" : "文件"}：${attachment.name}（${attachment.mimeType}）`)
+          .join("\n")}`
+      : "";
+    const draft = await extractWithProvider(
+      providerId,
+      model,
+      `${rawEntry.rawText}${attachmentContext}`,
+    );
     const result = materializeExtraction(rawEntry, draft);
     return Response.json({
       mode: "live",

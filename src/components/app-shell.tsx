@@ -45,7 +45,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
         <div className="sidebar-foot">
           <span className="prototype-badge">阶段 1 · 可持久化</span>
-          <p>浏览器本地保存，可在设置中接入多家 AI 模型。</p>
+          <p>完整保存工作对话，可从长期历史生成月报、年报与功绩总结。</p>
         </div>
       </aside>
 

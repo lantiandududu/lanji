@@ -14,7 +14,7 @@ const notoSerif = Noto_Serif_SC({
 
 export const metadata: Metadata = {
   title: "岚迹｜个人工作证据账本",
-  description: "先保存事实，再整理成可追溯的日报与周报。",
+  description: "保存每天的工作对话，再生成可追溯的日报、周报、月报、年报与功绩总结。",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
