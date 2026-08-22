@@ -101,4 +101,32 @@ describe("Workbench", () => {
     });
     expect(screen.getByText("同事日报截图.png")).toBeInTheDocument();
   });
+
+  it("shows an image pasted from clipboard items when clipboard files is empty", () => {
+    renderWorkbench();
+    const screenshot = new File(["clipboard-image"], "粘贴的日报截图.png", {
+      type: "image/png",
+      lastModified: 2,
+    });
+
+    fireEvent.paste(screen.getByLabelText("今天的工作记录"), {
+      clipboardData: {
+        files: [],
+        items: [
+          {
+            kind: "file",
+            type: "image/png",
+            getAsFile: () => screenshot,
+          },
+        ],
+        getData: () => "",
+      },
+    });
+
+    expect(screen.getByText("粘贴的日报截图.png")).toBeInTheDocument();
+    expect(screen.getByRole("status", { name: "附件粘贴状态" })).toHaveTextContent(
+      "已加入 1 个待保存附件",
+    );
+    expect(screen.getByRole("button", { name: "保存原文与 1 个附件" })).toBeEnabled();
+  });
 });

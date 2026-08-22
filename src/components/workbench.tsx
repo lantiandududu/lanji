@@ -58,6 +58,28 @@ function releasePendingUpload(upload: PendingUpload) {
   }
 }
 
+function imageFilesFromClipboard(clipboardData: DataTransfer): File[] {
+  const images = Array.from(clipboardData.files ?? []).filter((file) =>
+    file.type.startsWith("image/"),
+  );
+
+  for (const item of Array.from(clipboardData.items ?? [])) {
+    if (item.kind !== "file") continue;
+    const file = item.getAsFile();
+    if (file && (item.type.startsWith("image/") || file.type.startsWith("image/"))) {
+      images.push(file);
+    }
+  }
+
+  const seen = new Set<string>();
+  return images.filter((file) => {
+    const key = `${file.name}-${file.size}-${file.lastModified}-${file.type}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
 function FollowupPrompt({
   message,
   onAnswer,
@@ -389,6 +411,12 @@ export function Workbench() {
 
         <div
           className={`conversation-composer${dragActive ? " drag-active" : ""}`}
+          onPaste={(event) => {
+            const images = imageFilesFromClipboard(event.clipboardData);
+            if (images.length === 0) return;
+            if (!event.clipboardData.getData("text/plain")) event.preventDefault();
+            addFiles(images);
+          }}
           onDragEnter={(event) => {
             event.preventDefault();
             setDragActive(true);
@@ -410,15 +438,6 @@ export function Workbench() {
             id="work-entry"
             value={input}
             onChange={(event) => setInput(event.target.value)}
-            onPaste={(event) => {
-              const images = Array.from(event.clipboardData.files).filter((file) =>
-                file.type.startsWith("image/"),
-              );
-              if (images.length > 0) {
-                event.preventDefault();
-                addFiles(images);
-              }
-            }}
             rows={4}
             placeholder="继续说今天做了什么，也可以上传或直接粘贴工作截图。"
           />
@@ -447,28 +466,39 @@ export function Workbench() {
             </button>
           </div>
           {pendingUploads.length > 0 ? (
-            <div className="pending-attachment-list" aria-label="待保存附件">
-              {pendingUploads.map((upload) => (
-                <article key={upload.id}>
-                  <span className="pending-attachment-preview">
-                    {upload.previewUrl ? (
-                      <Image src={upload.previewUrl} alt="" fill sizes="72px" unoptimized />
-                    ) : (
-                      <FileText size={19} aria-hidden="true" />
-                    )}
-                  </span>
-                  <span><strong>{upload.file.name}</strong><small>{formatAttachmentSize(upload.file.size)}</small></span>
-                  <button
-                    type="button"
-                    aria-label={`移除附件 ${upload.file.name}`}
-                    onClick={() => {
-                      releasePendingUpload(upload);
-                      setPendingUploads((current) => current.filter((item) => item.id !== upload.id));
-                    }}
-                  ><X size={15} aria-hidden="true" /></button>
-                </article>
-              ))}
-            </div>
+            <>
+              <p
+                className="attachment-paste-status"
+                role="status"
+                aria-label="附件粘贴状态"
+                aria-live="polite"
+              >
+                <CheckCircle2 size={15} aria-hidden="true" />
+                已加入 {pendingUploads.length} 个待保存附件，下方保存后会进入今天的原始记录。
+              </p>
+              <div className="pending-attachment-list" aria-label="待保存附件">
+                {pendingUploads.map((upload) => (
+                  <article key={upload.id}>
+                    <span className="pending-attachment-preview">
+                      {upload.previewUrl ? (
+                        <Image src={upload.previewUrl} alt="" fill sizes="72px" unoptimized />
+                      ) : (
+                        <FileText size={19} aria-hidden="true" />
+                      )}
+                    </span>
+                    <span><strong>{upload.file.name}</strong><small>{formatAttachmentSize(upload.file.size)}</small></span>
+                    <button
+                      type="button"
+                      aria-label={`移除附件 ${upload.file.name}`}
+                      onClick={() => {
+                        releasePendingUpload(upload);
+                        setPendingUploads((current) => current.filter((item) => item.id !== upload.id));
+                      }}
+                    ><X size={15} aria-hidden="true" /></button>
+                  </article>
+                ))}
+              </div>
+            </>
           ) : null}
           {attachmentError ? <p className="attachment-error" role="alert">{attachmentError}</p> : null}
           <div className="conversation-composer-actions">
